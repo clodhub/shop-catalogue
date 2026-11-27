@@ -1,0 +1,283 @@
+{
+  "name": "shop-catalogue",
+  "version": "0.1.0",
+  "sourceRevision": "219d7dc979278f850fe0efd83c5e11eee26c3217",
+  "title": "Shop catalogue",
+  "description": "A shop's items with their price options in several languages: built at build time from a folder of markdown files, one per item and language, into one catalogue file per language, and queried by the pages in the browser and on the server.",
+  "facilities": [
+    {
+      "id": "shop-catalogue",
+      "description": "Read the shop's markdown content into catalogues by language, write them for the pages, and answer category, item, price option and search questions"
+    }
+  ],
+  "provides": [
+    {
+      "id": "shop-catalogue",
+      "type": "com.clodhub/shop-catalogue",
+      "version": "1.0.0",
+      "path": "interfaces/shop-catalogue.json"
+    }
+  ],
+  "requires": [
+    {
+      "id": "money",
+      "type": "com.clodhub/money",
+      "version": "1.0.0",
+      "path": "interfaces/required-money.json"
+    }
+  ],
+  "collect": [
+    {
+      "id": "fileLanguage",
+      "type": "string",
+      "grammar": "slug",
+      "required": false,
+      "secret": false,
+      "default": "en"
+    }
+  ],
+  "dependencies": [],
+  "tools": {
+    "node": "26.5"
+  },
+  "suites": [
+    {
+      "id": "web",
+      "argv": [
+        "node",
+        "--test",
+        "tests/web.test.ts"
+      ]
+    }
+  ],
+  "templates": [
+    "implementation/web/settings.ts"
+  ],
+  "text": {
+    "purpose": "A shop shows what it sells: categories of items, each with a title, a description, price options (\"45 minutes, 60 €\"), benefits, what to expect, who it is for and aftercare. The owner writes each item as a markdown file per language (`content/catalogue/<Category>/<Item>.md` and `<Item>.es.md`); at build time `buildCatalogues` reads the folder into one catalogue per language and `writeCatalogues` writes `catalogue-<language>.json`; the pages ask `createCatalogueQuery` for categories with their lowest price, items, the price of an item for a length, search results and the index of every item. Prices are minor units of the shop's currency, read by the money component's `parseMoney`.",
+    "userInputs": "`fileLanguage` is the language of item files without a language suffix (`Item.md`); a file named `Item.<language>.md` is always in that language. Every item needs its `fileLanguage` file; a language without its own file shows the `fileLanguage` text (the build warns). Category names by language come from `categories.json` at the root of the content folder (`{\"Massage\": {\"en\": \"Massage\", \"es\": \"Masajes\"}}`); a category without one keeps its folder name.",
+    "integration": "Build time (a Node script the application runs before `next build`): `buildCatalogues({ root: \"content/catalogue\", languages, currency, parsePrice: parseMoney, assets })` from `components/<slot>/server/index.ts`, with `parseMoney` and the currency from the money component; stop when `errors` is not empty, show `warnings`, then `writeCatalogues(outDir, catalogues)`. Pages and route handlers import the JSON files and `createCatalogueQuery` from `components/<slot>/web/index.ts` (server code may use the server entry module, which has the same functions). Image folders and the addresses they are served at go in `assets`. The booking components take the query object (`option(slug, minutes, language)` gives the price they charge).",
+    "infrastructure": "No service or account. The build reads the content folder and writes the catalogue files with Node's file functions; the pages read only the written JSON.",
+    "verification": "`tests/web.test.ts` checks the settings template, the two entry modules, slugs, label lengths, the item format of the source's parser with every block and inline form it uses, headings in English, Spanish, French and German, price tables of two and three columns with the price in any cell, the currency passed to `parsePrice`, the example content folder, both file layouts (a suffix-free file in `fileLanguage`, every file suffixed) and the folder-per-item layout, the build's warnings and errors, icons and images, option checks, writing, every query and validation. The parser was also compared with the source's remark parser on 5,000 generated item files. The class suite (`classes/shop-catalogue-class/check.mjs`) checks the shared contract: settings, lengths, slugs, an English and a Spanish item file, headings in four languages, a two-category content folder with assets, the queries, the fallback language, search, writing and both file layouts.",
+    "scenarios": "Example Studio keeps `content/catalogue/Massage/Relaxing Massage.md` and `Relaxing Massage.es.md` with a price table of 45 and 60 minutes; its build writes `catalogue-en.json` and `catalogue-es.json`; the Spanish services page lists \"Masajes, from 60 €\", the search box finds \"Masaje relajante\" for \"masaje\", and the booking route charges `option(\"relaxing-massage\", 60, \"es\").price`.",
+    "updates": "Patch updates replace the files only; the component keeps no data. The catalogue files are made again from the content by each build, so a new version needs only a rebuild."
+  },
+  "agentInstructions": "Select this component for the shop-catalogue slot. Set `fileLanguage` to the language the shop writes its item files in without a suffix (usually the shop's default language). Connect the money component's `money` to its `money` requirement: the application passes `parseMoney` and the shop's currency to `buildCatalogues`. Run `buildCatalogues` and `writeCatalogues` in the application's build step, before the pages are built, and fail the build when `errors` is not empty.",
+  "developerInstructions": "Write one markdown file per item and language under `content/catalogue/<Category folder>/`: `# Title`, a first paragraph (the description), then `## Treatment details` (or `## Prices`) with a price table, and `## Benefits`, `## What to expect`, `## Recommended for` and `## Aftercare recommendations` (headings in Spanish, French and German as in `defaultHeadings`). Put the price with the currency's sign in one cell of each row (`60 €`, `€60`, `CHF 60`) and the length in another (`45 minutes`). Name translations `<Item>.<language>.md` beside the file, or put one file per language in a folder of its own. Add other languages' headings with `headings: { ...defaultHeadings, nl: {...} }`.",
+  "suitability": {
+    "format": 1,
+    "jobs": [
+      "shop-catalogue"
+    ],
+    "profiles": [
+      {
+        "id": "any",
+        "load": {},
+        "cost": "none",
+        "regions": [
+          "any"
+        ],
+        "compliance": []
+      }
+    ],
+    "notes": "A library: the build runs where the application is built and the queries where its pages run. It has no provider."
+  },
+  "infrastructure": {
+    "accounts": [],
+    "deployedReason": "No deployed service: a build-time reader and writer and pure query functions in the application's own code."
+  },
+  "modules": {
+    "web": "web/index.ts",
+    "server": "server/index.ts"
+  },
+  "toolchains": {
+    "server": [
+      {
+        "name": "node",
+        "versionRange": ">=26.5.0 <27.0.0",
+        "probe": [
+          "node",
+          "--version"
+        ],
+        "install": {
+          "macos": [
+            "brew",
+            "install",
+            "node"
+          ],
+          "windows": [
+            "winget",
+            "install",
+            "--exact",
+            "--id",
+            "OpenJS.NodeJS"
+          ],
+          "linux": null
+        },
+        "manual": "Without the package manager, install Node 26 from nodejs.org (the installer, or the zip or tar archive with its folder put first on PATH); on Linux also from the NodeSource repository."
+      }
+    ],
+    "web": [
+      {
+        "name": "node",
+        "versionRange": ">=26.5.0 <27.0.0",
+        "probe": [
+          "node",
+          "--version"
+        ],
+        "install": {
+          "macos": [
+            "brew",
+            "install",
+            "node"
+          ],
+          "windows": [
+            "winget",
+            "install",
+            "--exact",
+            "--id",
+            "OpenJS.NodeJS"
+          ],
+          "linux": null
+        },
+        "manual": "Without the package manager, install Node 26 from nodejs.org (the installer, or the zip or tar archive with its folder put first on PATH); on Linux also from the NodeSource repository."
+      }
+    ]
+  },
+  "upstream": [],
+  "compatibility": {
+    "runtimes": {
+      "node": ">=26.5.0 <27.0.0"
+    },
+    "frameworks": {},
+    "dependencies": [],
+    "styles": {
+      "scope": "none",
+      "namespaces": [],
+      "conflicts": []
+    }
+  },
+  "maintenance": {
+    "owners": [
+      "Level N Ltd"
+    ],
+    "contact": "https://github.com/clodhub/shop-catalogue/issues",
+    "repository": "https://github.com/clodhub/shop-catalogue",
+    "updates": {
+      "source": "https://github.com/clodhub/shop-catalogue/releases",
+      "strategy": "manual"
+    }
+  },
+  "classes": [
+    {
+      "reference": {
+        "name": "pkg:clod/com.clodhub/shop-catalogue-class",
+        "version": "1.0.0",
+        "digest": "83103a274a6c1761f6355f6fe6306dde28bfa1b3d4cbd3f3af68f4adc5dfeb1d"
+      },
+      "descriptor": {
+        "format": 3,
+        "name": "pkg:clod/com.clodhub/shop-catalogue-class",
+        "version": "1.0.0",
+        "title": "Shop catalogue",
+        "summary": "Items with price options in several languages, built from markdown files at build time and queried by the shop's pages",
+        "category": "commerce/catalogue-and-pricing",
+        "presentation": "none",
+        "provides": [
+          {
+            "type": "com.clodhub/shop-catalogue",
+            "version": "1.0.0",
+            "path": "classes/shop-catalogue-class/shop-catalogue.json",
+            "modules": {
+              "web": [
+                "web/index.ts"
+              ],
+              "server": [
+                "server/index.ts"
+              ]
+            }
+          }
+        ],
+        "requires": [
+          {
+            "type": "com.clodhub/money",
+            "version": "1.0.0"
+          }
+        ],
+        "settings": {
+          "type": "object",
+          "properties": {
+            "fileLanguage": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,63}$"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "inventory": [
+          {
+            "path": "classes/shop-catalogue-class/check.mjs",
+            "digest": "cb61a638450a72899737f09592fd0bb2e21f4b8ee9ff9fda9904a0879748c616"
+          },
+          {
+            "path": "classes/shop-catalogue-class/runtime.mjs",
+            "digest": "1d85f0dae92d5c6c859cd48a4211a933718ae3e168554a2b00806183c4b661f0"
+          },
+          {
+            "path": "classes/shop-catalogue-class/shop-catalogue.json",
+            "digest": "009cc587a61ac87efa76cf4de6c9d80a01a95e4177067a157efad071daff0f59"
+          }
+        ],
+        "verification": [
+          {
+            "id": "shared",
+            "root": "package",
+            "argv": [
+              "node",
+              "classes/shop-catalogue-class/check.mjs"
+            ],
+            "cwd": ".",
+            "prepare": [],
+            "tools": {
+              "node": "26.5"
+            },
+            "fixtures": [
+              "classes/shop-catalogue-class/check.mjs"
+            ],
+            "locks": [],
+            "network": false,
+            "timeoutSeconds": 60,
+            "expectedExit": 0,
+            "scope": "required-local",
+            "requirements": []
+          }
+        ]
+      }
+    }
+  ],
+  "implements": [
+    {
+      "name": "pkg:clod/com.clodhub/shop-catalogue-class",
+      "version": "1.0.0",
+      "digest": "83103a274a6c1761f6355f6fe6306dde28bfa1b3d4cbd3f3af68f4adc5dfeb1d"
+    }
+  ],
+  "release": {
+    "channel": "features",
+    "fixes": []
+  },
+  "images": [],
+  "vulnerabilityWaivers": [],
+  "supportedPlatforms": [
+    "server",
+    "web"
+  ],
+  "licence": "Apache-2.0",
+  "licenceFile": "LICENCE",
+  "noticeFile": "NOTICE",
+  "platforms": [
+    "server",
+    "web"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "com.clodhub.shop-catalogue",
+  "name": "Shop catalogue",
+  "kind": "component",
+  "status": "example",
+  "package": "pkg:clod/com.clodhub/shop-catalogue",
+  "version": "0.1.0",
+  "ports": [
+    {
+      "id": "money",
+      "name": "Money",
+      "direction": "input",
+      "kind": "interface",
+      "type": "com.clodhub/money",
+      "version": "1.0.0",
+      "required": true,
+      "cardinality": "one"
+    },
+    {
+      "id": "shop-catalogue",
+      "name": "Shop catalogue",
+      "direction": "output",
+      "kind": "interface",
+      "type": "com.clodhub/shop-catalogue",
+      "version": "1.0.0"
+    }
+  ],
+  "settings": [
+    {
+      "id": "fileLanguage",
+      "name": "Filelanguage",
+      "type": "string",
+      "required": false,
+      "secret": false,
+      "default": "en"
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "id": "shop-catalogue-connected",
+  "title": "Shop catalogue: connected consumer",
+  "status": "example",
+  "view": "component",
+  "focus": "component",
+  "definitions": [
+    {
+      "id": "com.clodhub.shop-catalogue",
+      "name": "Shop catalogue",
+      "kind": "component",
+      "status": "example",
+      "package": "pkg:clod/com.clodhub/shop-catalogue",
+      "version": "0.1.0",
+      "ports": [
+        {
+          "id": "money",
+          "name": "Money",
+          "direction": "input",
+          "kind": "interface",
+          "type": "com.clodhub/money",
+          "version": "1.0.0",
+          "required": true,
+          "cardinality": "one"
+        },
+        {
+          "id": "shop-catalogue",
+          "name": "Shop catalogue",
+          "direction": "output",
+          "kind": "interface",
+          "type": "com.clodhub/shop-catalogue",
+          "version": "1.0.0"
+        }
+      ],
+      "settings": [
+        {
+          "id": "fileLanguage",
+          "name": "Filelanguage",
+          "type": "string",
+          "required": false,
+          "secret": false,
+          "default": "en"
+        }
+      ]
+    },
+    {
+      "id": "consumer",
+      "name": "Example application consumer",
+      "kind": "application",
+      "status": "example",
+      "revision": "0.1.0",
+      "ports": [
+        {
+          "id": "shop-catalogue",
+          "name": "Shop catalogue",
+          "direction": "input",
+          "kind": "interface",
+          "type": "com.clodhub/shop-catalogue",
+          "version": "1.0.0",
+          "required": true,
+          "cardinality": "one"
+        },
+        {
+          "id": "money",
+          "name": "Money",
+          "direction": "output",
+          "kind": "interface",
+          "type": "com.clodhub/money",
+          "version": "1.0.0"
+        }
+      ],
+      "settings": []
+    }
+  ],
+  "instances": [
+    {
+      "id": "component",
+      "name": "Shop catalogue",
+      "definition": "com.clodhub.shop-catalogue",
+      "configuration": {}
+    },
+    {
+      "id": "consumer",
+      "name": "Example consumer",
+      "definition": "consumer",
+      "configuration": {}
+    }
+  ],
+  "connections": [
+    {
+      "source": {
+        "instance": "component",
+        "port": "shop-catalogue"
+      },
+      "target": {
+        "instance": "consumer",
+        "port": "shop-catalogue"
+      }
+    },
+    {
+      "source": {
+        "instance": "consumer",
+        "port": "money"
+      },
+      "target": {
+        "instance": "component",
+        "port": "money"
+      }
+    }
+  ]
+}
