@@ -2,12 +2,14 @@ import { rawSettings } from "./settings.ts";
 
 export type Money = number;
 export type PriceOption = { label: string; minutes: number | null; price: Money; priceText: string };
+// One ## section of an item file, in the content's own words: its heading, its paragraphs and its list items.
+export type ItemSection = { heading: string; paragraphs: string[]; bullets: string[] };
 export type CatalogueItem = {
-  slug: string; categorySlug: string; title: string; description: string; options: PriceOption[]; benefits: string[];
-  whatToExpect: string | null; recommendedFor: string[]; aftercare: string[]; icon: string | null; image: string | null;
+  slug: string; categorySlug: string; title: string; summary: string; options: PriceOption[]; sections: ItemSection[];
+  icon: string | null; image: string | null;
 };
 export type CatalogueCategory = { slug: string; name: string; image: string | null; items: CatalogueItem[] };
-export type Catalogue = { format: 1; language: string; currency: string; categories: CatalogueCategory[] };
+export type Catalogue = { format: 2; language: string; currency: string; categories: CatalogueCategory[] };
 export type CatalogueSettings = { fileLanguage: string };
 
 export const LANGUAGE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
@@ -75,7 +77,7 @@ export function validateCatalogue(value: unknown): string[] {
   const problems: string[] = [];
   if (!isObject(value)) return ["catalogue: not an object"];
   fields(value, ["format", "language", "currency", "categories"], "catalogue", problems);
-  if (value.format !== 1) problems.push("catalogue.format: not 1");
+  if (value.format !== 2) problems.push("catalogue.format: not 2");
   if (typeof value.language !== "string" || !LANGUAGE.test(value.language)) problems.push("catalogue.language: not a language code");
   if (typeof value.currency !== "string" || !/^[A-Z]{3}$/.test(value.currency)) problems.push("catalogue.currency: not an upper-case ISO 4217 code");
   if (!Array.isArray(value.categories)) return [...problems, "catalogue.categories: not a list"];
@@ -94,16 +96,24 @@ export function validateCatalogue(value: unknown): string[] {
     category.items.forEach((item: unknown, i: number) => {
       const where = `${path}.items[${i}]`;
       if (!isObject(item)) return problems.push(`${where}: not an object`);
-      fields(item, ["slug", "categorySlug", "title", "description", "options", "benefits", "whatToExpect", "recommendedFor", "aftercare", "icon", "image"],
-        where, problems);
+      fields(item, ["slug", "categorySlug", "title", "summary", "options", "sections", "icon", "image"], where, problems);
       if (typeof item.slug !== "string" || !SLUG.test(item.slug)) problems.push(`${where}.slug: not a slug`);
       else if (itemSlugs.has(item.slug)) problems.push(`${where}.slug: ${item.slug} appears twice`);
       else itemSlugs.add(item.slug);
       if (item.categorySlug !== category.slug) problems.push(`${where}.categorySlug: not its category's slug`);
       if (typeof item.title !== "string" || item.title.trim() === "") problems.push(`${where}.title: empty`);
-      if (!isText(item.description)) problems.push(`${where}.description: not text`);
-      for (const key of ["benefits", "recommendedFor", "aftercare"]) if (!isTextList(item[key])) problems.push(`${where}.${key}: not a list of text`);
-      for (const key of ["whatToExpect", "icon", "image"]) if (!isTextOrNull(item[key])) problems.push(`${where}.${key}: neither text nor null`);
+      if (!isText(item.summary)) problems.push(`${where}.summary: not text`);
+      for (const key of ["icon", "image"]) if (!isTextOrNull(item[key])) problems.push(`${where}.${key}: neither text nor null`);
+      if (!Array.isArray(item.sections)) problems.push(`${where}.sections: not a list`);
+      else {
+        item.sections.forEach((section: unknown, s: number) => {
+          const at = `${where}.sections[${s}]`;
+          if (!isObject(section)) return problems.push(`${at}: not an object`);
+          fields(section, ["heading", "paragraphs", "bullets"], at, problems);
+          if (typeof section.heading !== "string" || section.heading.trim() === "") problems.push(`${at}.heading: empty`);
+          for (const key of ["paragraphs", "bullets"]) if (!isTextList(section[key])) problems.push(`${at}.${key}: not a list of text`);
+        });
+      }
       if (!Array.isArray(item.options)) return problems.push(`${where}.options: not a list`);
       item.options.forEach((option: unknown, o: number) => {
         const at = `${where}.options[${o}]`;

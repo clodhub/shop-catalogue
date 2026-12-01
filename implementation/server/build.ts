@@ -2,16 +2,13 @@ import { mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promi
 import { join, resolve } from "node:path";
 import { LANGUAGE, installedSettings, slugify, validateCatalogue } from "../web/catalogue.ts";
 import type { Catalogue, CatalogueCategory, CatalogueItem } from "../web/catalogue.ts";
-import { checkHeadings, defaultHeadings, parseItemMarkdown } from "./markdown.ts";
-import type { Headings, ParsedItem, ParsePrice } from "./markdown.ts";
+import { parseItemMarkdown } from "./markdown.ts";
+import type { ParsedItem, ParsePrice } from "./markdown.ts";
 
 export type AssetOptions = {
   iconDir?: string; iconUrl?: string; imageDir?: string; imageUrl?: string; categoryImageDir?: string; categoryImageUrl?: string;
 };
-export type BuildOptions = {
-  root: string; languages: string[]; fileLanguage?: string; currency: string; parsePrice: ParsePrice;
-  headings?: Record<string, Headings>; assets?: AssetOptions;
-};
+export type BuildOptions = { root: string; languages: string[]; fileLanguage?: string; currency: string; parsePrice: ParsePrice; assets?: AssetOptions };
 export type BuildResult = { catalogues: Record<string, Catalogue>; warnings: string[]; errors: string[] };
 
 const ICON_TYPES = [".png", ".svg", ".jpg", ".jpeg", ".webp"];
@@ -40,7 +37,7 @@ async function firstFile(directory: string, names: string[]): Promise<string | n
 
 const joinUrl = (base: string, path: string) => `${base.replace(/\/+$/, "")}/${path}`;
 
-function checkOptions(options: BuildOptions): { fileLanguage: string; headings: Record<string, Headings>; assets: AssetOptions } {
+function checkOptions(options: BuildOptions): { fileLanguage: string; assets: AssetOptions } {
   if (typeof options !== "object" || options === null) throw new RangeError("buildCatalogues takes an options object");
   if (typeof options.root !== "string" || options.root === "") throw new RangeError("root is the content folder's path");
   const { languages } = options;
@@ -52,13 +49,12 @@ function checkOptions(options: BuildOptions): { fileLanguage: string; headings: 
   if (!languages.includes(fileLanguage)) throw new RangeError(`fileLanguage ${String(fileLanguage)} is not one of the languages ${languages.join(", ")}`);
   if (typeof options.currency !== "string" || !/^[A-Z]{3}$/.test(options.currency)) throw new RangeError("currency is an upper-case ISO 4217 code");
   if (typeof options.parsePrice !== "function") throw new RangeError("parsePrice reads a price in the currency, as money's parseMoney does");
-  const headings = checkHeadings(options.headings ?? defaultHeadings);
   const assets = options.assets ?? {};
   for (const [dir, url] of [["iconDir", "iconUrl"], ["imageDir", "imageUrl"], ["categoryImageDir", "categoryImageUrl"]] as const) {
     if (assets[dir] !== undefined && typeof assets[dir] !== "string") throw new RangeError(`assets.${dir} is a folder path`);
     if (assets[dir] !== undefined && typeof assets[url] !== "string") throw new RangeError(`assets.${url} is needed with assets.${dir}: the address the folder is served at`);
   }
-  return { fileLanguage, headings, assets };
+  return { fileLanguage, assets };
 }
 
 async function readNames(root: string, warnings: string[], errors: string[], folders: Set<string>): Promise<Record<string, Record<string, string>>> {
@@ -77,6 +73,8 @@ async function readNames(root: string, warnings: string[], errors: string[], fol
     return {};
   }
   for (const [folder, entry] of Object.entries(value)) {
+    // A key starting with _ or . can name no category, since such folders are skipped, so it may hold a note.
+    if (hidden(folder)) continue;
     if (typeof entry !== "object" || entry === null || Array.isArray(entry) || !Object.values(entry).every((name) => typeof name === "string" && name.trim() !== "")) {
       errors.push(`categories.json: ${folder} is not an object of names by language`);
       continue;
@@ -104,14 +102,14 @@ async function scan(directory: string, relative: string, found: Map<string, stri
 
 // Builds one catalogue per language from <root>/<Category folder>/**/<Item>.md (the file language) and <Item>.<language>.md.
 export async function buildCatalogues(options: BuildOptions): Promise<BuildResult> {
-  const { fileLanguage, headings, assets } = checkOptions(options);
+  const { fileLanguage, assets } = checkOptions(options);
   const { languages, currency, parsePrice } = options;
   const root = resolve(options.root);
   const warnings: string[] = [];
   const errors: string[] = [];
   const categories: Record<string, CatalogueCategory[]> = Object.fromEntries(languages.map((language) => [language, []]));
   const result = (): BuildResult => ({
-    catalogues: Object.fromEntries(languages.map((language) => [language, { format: 1, language, currency, categories: categories[language] }])),
+    catalogues: Object.fromEntries(languages.map((language) => [language, { format: 2, language, currency, categories: categories[language] }])),
     warnings, errors,
   });
 
@@ -210,7 +208,7 @@ export async function buildCatalogues(options: BuildOptions): Promise<BuildResul
         const read = new Map<string, ParsedItem>();
         let usable = true;
         for (const file of new Set(group.files.values())) {
-          const item = parseItemMarkdown(await readFile(file.path, "utf8"), headings, parsePrice, currency);
+          const item = parseItemMarkdown(await readFile(file.path, "utf8"), parsePrice, currency);
           for (const warning of item.warnings) {
             if (warning === "no # title") {
               errors.push(`${file.relative}: no # title`);

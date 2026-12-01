@@ -32,7 +32,7 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-// Lower case, without accents, with one kind of apostrophe and single spaces: "Masaje Relajante" is found by "masaje relajante".
+// Lower case, without accents, with one kind of apostrophe and single spaces: "Categoría de Ejemplo" is found by "categoria de ejemplo".
 export function fold(text: string): string {
   return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[\u2018\u2019\u02bc\u00b4`]/g, "'").replace(/\s+/g, " ").trim();
 }

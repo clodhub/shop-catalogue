@@ -4,7 +4,7 @@
   "kind": "component",
   "status": "example",
   "package": "pkg:clod/com.clodhub/shop-catalogue",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "ports": [
     {
       "id": "money",
@@ -22,7 +22,7 @@
       "direction": "output",
       "kind": "interface",
       "type": "com.clodhub/shop-catalogue",
-      "version": "1.0.0"
+      "version": "2.0.0"
     }
   ],
   "settings": [

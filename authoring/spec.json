@@ -1,9 +1,9 @@
 {
   "name": "shop-catalogue",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "sourceRevision": "219d7dc979278f850fe0efd83c5e11eee26c3217",
   "title": "Shop catalogue",
-  "description": "A shop's items with their price options in several languages: built at build time from a folder of markdown files, one per item and language, into one catalogue file per language, and queried by the pages in the browser and on the server.",
+  "description": "A shop's items with their price options and sections in several languages: built at build time from a folder of markdown files, one per item and language, into one catalogue file per language, and queried by the pages in the browser and on the server.",
   "facilities": [
     {
       "id": "shop-catalogue",
@@ -14,7 +14,7 @@
     {
       "id": "shop-catalogue",
       "type": "com.clodhub/shop-catalogue",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "path": "interfaces/shop-catalogue.json"
     }
   ],
@@ -54,16 +54,16 @@
     "implementation/web/settings.ts"
   ],
   "text": {
-    "purpose": "A shop shows what it sells: categories of items, each with a title, a description, price options (\"45 minutes, 60 €\"), benefits, what to expect, who it is for and aftercare. The owner writes each item as a markdown file per language (`content/catalogue/<Category>/<Item>.md` and `<Item>.es.md`); at build time `buildCatalogues` reads the folder into one catalogue per language and `writeCatalogues` writes `catalogue-<language>.json`; the pages ask `createCatalogueQuery` for categories with their lowest price, items, the price of an item for a length, search results and the index of every item. Prices are minor units of the shop's currency, read by the money component's `parseMoney`.",
-    "userInputs": "`fileLanguage` is the language of item files without a language suffix (`Item.md`); a file named `Item.<language>.md` is always in that language. Every item needs its `fileLanguage` file; a language without its own file shows the `fileLanguage` text (the build warns). Category names by language come from `categories.json` at the root of the content folder (`{\"Massage\": {\"en\": \"Massage\", \"es\": \"Masajes\"}}`); a category without one keeps its folder name.",
+    "purpose": "A shop shows what it sells: categories of items, each with a title, a summary, price options (\"45 minutes, 60 €\") and the sections the owner writes, each a heading with its paragraphs and list items, in the content's own words and order. The owner writes each item as a markdown file per language (`content/catalogue/<Category>/<Item>.md` and `<Item>.es.md`); at build time `buildCatalogues` reads the folder into one catalogue per language and `writeCatalogues` writes `catalogue-<language>.json`; the pages ask `createCatalogueQuery` for categories with their lowest price, items, the price of an item for a length, search results and the index of every item. Prices are minor units of the shop's currency, read by the money component's `parseMoney`.",
+    "userInputs": "`fileLanguage` is the language of item files without a language suffix (`Item.md`); a file named `Item.<language>.md` is always in that language. Every item needs its `fileLanguage` file; a language without its own file shows the `fileLanguage` text (the build warns). Category names by language come from `categories.json` at the root of the content folder (`{\"Example category 1\": {\"en\": \"Example category 1\", \"es\": \"Categoría de ejemplo 1\"}}`); a category without one keeps its folder name, and a key starting with `_` or `.` names no category, so it may hold a note.",
     "integration": "Build time (a Node script the application runs before `next build`): `buildCatalogues({ root: \"content/catalogue\", languages, currency, parsePrice: parseMoney, assets })` from `components/<slot>/server/index.ts`, with `parseMoney` and the currency from the money component; stop when `errors` is not empty, show `warnings`, then `writeCatalogues(outDir, catalogues)`. Pages and route handlers import the JSON files and `createCatalogueQuery` from `components/<slot>/web/index.ts` (server code may use the server entry module, which has the same functions). Image folders and the addresses they are served at go in `assets`. The booking components take the query object (`option(slug, minutes, language)` gives the price they charge).",
     "infrastructure": "No service or account. The build reads the content folder and writes the catalogue files with Node's file functions; the pages read only the written JSON.",
-    "verification": "`tests/web.test.ts` checks the settings template, the two entry modules, slugs, label lengths, the item format of the source's parser with every block and inline form it uses, headings in English, Spanish, French and German, price tables of two and three columns with the price in any cell, the currency passed to `parsePrice`, the example content folder, both file layouts (a suffix-free file in `fileLanguage`, every file suffixed) and the folder-per-item layout, the build's warnings and errors, icons and images, option checks, writing, every query and validation. The parser was also compared with the source's remark parser on 5,000 generated item files. The class suite (`classes/shop-catalogue-class/check.mjs`) checks the shared contract: settings, lengths, slugs, an English and a Spanish item file, headings in four languages, a two-category content folder with assets, the queries, the fallback language, search, writing and both file layouts.",
-    "scenarios": "Example Studio keeps `content/catalogue/Massage/Relaxing Massage.md` and `Relaxing Massage.es.md` with a price table of 45 and 60 minutes; its build writes `catalogue-en.json` and `catalogue-es.json`; the Spanish services page lists \"Masajes, from 60 €\", the search box finds \"Masaje relajante\" for \"masaje\", and the booking route charges `option(\"relaxing-massage\", 60, \"es\").price`.",
+    "verification": "`tests/web.test.ts` checks the settings template, the two entry modules, slugs, label lengths, the item format with every block and inline form it uses, sections under any heading in any language in the file's order, the price section found by its table, price tables of two and three columns with the price in any cell, the currency passed to `parsePrice`, two businesses' catalogues with their own sections (a hairdresser's in English and Spanish, a bicycle repair shop's in English and German, `tests/fixtures/`), the example content folder, both file layouts (a suffix-free file in `fileLanguage`, every file suffixed) and the folder-per-item layout, the build's warnings and errors, icons and images, option checks, writing, every query and validation. The class suite (`classes/shop-catalogue-class/check.mjs`) checks the shared contract: settings, lengths, slugs, an English and a Spanish item file with their own sections, the price section under any heading, a two-category content folder with assets, the queries, the fallback language, search, writing and both file layouts.",
+    "scenarios": "Example Shop keeps `content/catalogue/Example category 1/Example service 1.md` and `Example service 1.es.md` with a price table of 45 and 60 minutes and the sections \"What's included\" and \"Good to know\" (\"Qué incluye\" and \"Conviene saber\" in Spanish); its build writes `catalogue-en.json` and `catalogue-es.json`; the Spanish services page lists \"Categoría de ejemplo 1, from 60 €\", the item page shows the two sections under their Spanish headings, the search box finds \"Servicio de ejemplo 1\" for \"servicio\", and the booking route charges `option(\"example-service-1\", 60, \"es\").price`. A bicycle repair shop writes \"What we check\" and \"Turnaround\" instead, and its pages show those.",
     "updates": "Patch updates replace the files only; the component keeps no data. The catalogue files are made again from the content by each build, so a new version needs only a rebuild."
   },
   "agentInstructions": "Select this component for the shop-catalogue slot. Set `fileLanguage` to the language the shop writes its item files in without a suffix (usually the shop's default language). Connect the money component's `money` to its `money` requirement: the application passes `parseMoney` and the shop's currency to `buildCatalogues`. Run `buildCatalogues` and `writeCatalogues` in the application's build step, before the pages are built, and fail the build when `errors` is not empty.",
-  "developerInstructions": "Write one markdown file per item and language under `content/catalogue/<Category folder>/`: `# Title`, a first paragraph (the description), then `## Treatment details` (or `## Prices`) with a price table, and `## Benefits`, `## What to expect`, `## Recommended for` and `## Aftercare recommendations` (headings in Spanish, French and German as in `defaultHeadings`). Put the price with the currency's sign in one cell of each row (`60 €`, `€60`, `CHF 60`) and the length in another (`45 minutes`). Name translations `<Item>.<language>.md` beside the file, or put one file per language in a folder of its own. Add other languages' headings with `headings: { ...defaultHeadings, nl: {...} }`.",
+  "developerInstructions": "Write one markdown file per item and language under `content/catalogue/<Category folder>/`: `# Title`, a first paragraph (the summary), then `##` sections under headings of your own, in the order the page shows them, each with paragraphs and `-` lists. Put the price table under a `##` heading of its own (any words, such as `## Prices`): the section holding a table is the price section. Put the price with the currency's sign in one cell of each row (`60 €`, `€60`, `CHF 60`) and the length in another (`45 minutes`). Name translations `<Item>.<language>.md` beside the file, or put one file per language in a folder of its own.",
   "suitability": {
     "format": 1,
     "jobs": [
@@ -172,21 +172,21 @@
     {
       "reference": {
         "name": "pkg:clod/com.clodhub/shop-catalogue-class",
-        "version": "1.0.0",
-        "digest": "83103a274a6c1761f6355f6fe6306dde28bfa1b3d4cbd3f3af68f4adc5dfeb1d"
+        "version": "2.0.0",
+        "digest": "c7ee84691d0fcdf8a502814ac1e6bd2bbf0299a3a8b7a40874bb78214982125a"
       },
       "descriptor": {
         "format": 3,
         "name": "pkg:clod/com.clodhub/shop-catalogue-class",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "title": "Shop catalogue",
-        "summary": "Items with price options in several languages, built from markdown files at build time and queried by the shop's pages",
+        "summary": "Items with price options and sections of their own in several languages, built from markdown files at build time and queried by the shop's pages",
         "category": "commerce/catalogue-and-pricing",
         "presentation": "none",
         "provides": [
           {
             "type": "com.clodhub/shop-catalogue",
-            "version": "1.0.0",
+            "version": "2.0.0",
             "path": "classes/shop-catalogue-class/shop-catalogue.json",
             "modules": {
               "web": [
@@ -218,7 +218,7 @@
         "inventory": [
           {
             "path": "classes/shop-catalogue-class/check.mjs",
-            "digest": "cb61a638450a72899737f09592fd0bb2e21f4b8ee9ff9fda9904a0879748c616"
+            "digest": "7d5783aa4fd2260d77cda5d6d837a00373a8581a0cee42d640201eb84148a683"
           },
           {
             "path": "classes/shop-catalogue-class/runtime.mjs",
@@ -226,7 +226,7 @@
           },
           {
             "path": "classes/shop-catalogue-class/shop-catalogue.json",
-            "digest": "009cc587a61ac87efa76cf4de6c9d80a01a95e4177067a157efad071daff0f59"
+            "digest": "bbcf373bc23009846dc0d660a8bd9fe7199439a378a4f8ec04f10af536767925"
           }
         ],
         "verification": [
@@ -259,8 +259,8 @@
   "implements": [
     {
       "name": "pkg:clod/com.clodhub/shop-catalogue-class",
-      "version": "1.0.0",
-      "digest": "83103a274a6c1761f6355f6fe6306dde28bfa1b3d4cbd3f3af68f4adc5dfeb1d"
+      "version": "2.0.0",
+      "digest": "c7ee84691d0fcdf8a502814ac1e6bd2bbf0299a3a8b7a40874bb78214982125a"
     }
   ],
   "release": {

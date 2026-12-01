@@ -1,27 +1,8 @@
 import { minutesOf } from "../web/catalogue.ts";
-import type { Money, PriceOption } from "../web/catalogue.ts";
+import type { ItemSection, Money, PriceOption } from "../web/catalogue.ts";
 
-export type Headings = { details: string[]; benefits: string[]; expect: string[]; recommended: string[]; aftercare: string[] };
 export type ParsePrice = (text: string, currency: string) => Money | null;
-export type ParsedItem = {
-  title: string; description: string; options: PriceOption[]; benefits: string[]; whatToExpect: string | null;
-  recommendedFor: string[]; aftercare: string[]; warnings: string[];
-};
-
-// Section headings by language, matched without regard to case and as the start of the heading ("Benefits of the massage").
-const heading = (details: string[], benefits: string, expect: string, recommended: string, aftercare: string[]): Headings =>
-  Object.freeze({ details: Object.freeze(details), benefits: Object.freeze([benefits]), expect: Object.freeze([expect]),
-    recommended: Object.freeze([recommended]), aftercare: Object.freeze(aftercare) }) as Headings;
-export const defaultHeadings: Record<string, Headings> = Object.freeze({
-  en: heading(["Treatment details", "Prices"], "Benefits", "What to expect", "Recommended for", ["Aftercare recommendations"]),
-  es: heading(["Detalles del tratamiento", "Precios"], "Beneficios", "Qué esperar", "Recomendado para",
-    ["Recomendaciones post-tratamiento", "Recomendaciones post tratamiento"]),
-  fr: heading(["Détails du soin", "Prix"], "Bienfaits", "À quoi s'attendre", "Recommandé pour", ["Conseils après le soin"]),
-  de: heading(["Details der Behandlung", "Preise"], "Vorteile", "Was Sie erwartet", "Empfohlen für", ["Pflegehinweise"]),
-});
-
-type Section = keyof Headings;
-const SECTIONS: Section[] = ["details", "benefits", "expect", "recommended", "aftercare"];
+export type ParsedItem = { title: string; summary: string; options: PriceOption[]; sections: ItemSection[]; warnings: string[] };
 
 type Block =
   | { kind: "heading"; depth: number; text: string }
@@ -291,82 +272,67 @@ function blocks(markdown: string): Block[] {
   return out;
 }
 
-// The headings by language, each with the five sections as lists of headings; a RangeError names the first that is not.
-export function checkHeadings(headings: unknown): Record<string, Headings> {
-  if (typeof headings !== "object" || headings === null || Array.isArray(headings)) throw new RangeError("headings are lists of section headings by language");
-  for (const [language, set] of Object.entries(headings)) {
-    if (typeof set !== "object" || set === null || Array.isArray(set)) throw new RangeError(`headings.${language} is an object of the five sections`);
-    for (const section of SECTIONS) {
-      const list = (set as Record<string, unknown>)[section];
-      if (!Array.isArray(list) || !list.every((heading) => typeof heading === "string" && heading.trim() !== "")) {
-        throw new RangeError(`headings.${language}.${section} is a list of headings`);
-      }
-    }
-    const extra = Object.keys(set).find((key) => !(SECTIONS as string[]).includes(key));
-    if (extra !== undefined) throw new RangeError(`headings.${language}.${extra} is not a section (${SECTIONS.join(", ")})`);
-  }
-  return headings as Record<string, Headings>;
-}
+type Open = ItemSection & { tables: string[][][] };
 
-const headingKey = (text: string) => text.normalize("NFC").toLowerCase().replace(/[\u2018\u2019\u02bc]/g, "'").replace(/\s+/g, " ").trim();
-
-function sectionOf(text: string, headings: Record<string, Headings>): Section | "other" {
-  const heading = headingKey(text);
-  for (const section of SECTIONS) {
-    for (const set of Object.values(headings)) {
-      if (set[section].some((candidate) => heading.startsWith(headingKey(candidate)))) return section;
-    }
-  }
-  return "other";
-}
-
-// One item file: the # title, the first paragraph under it, and the ## sections the headings name; price options from the
-// details tables, a row's price being its first cell parsePrice reads in the currency, its label the other cells.
-export function parseItemMarkdown(markdown: string, headings: Record<string, Headings>, parsePrice: ParsePrice, currency: string): ParsedItem {
+// One item file: the first # title, the first paragraph after it before any ## section (the summary), and every ## section
+// in its order, with its paragraphs and list items, under the heading the file gives it. A section holding a pipe table is
+// the price section, whatever its heading and language: its tables give the price options (a row's price is its first cell
+// parsePrice reads in the currency, its label the other cells joined by " - "), and it is not one of the sections.
+export function parseItemMarkdown(markdown: string, parsePrice: ParsePrice, currency: string): ParsedItem {
   if (typeof markdown !== "string") throw new RangeError("markdown is text");
   if (typeof parsePrice !== "function") throw new RangeError("parsePrice is a function of the text and the currency");
   if (typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) throw new RangeError("currency is an upper-case ISO 4217 code");
-  checkHeadings(headings);
-  const item: ParsedItem = { title: "", description: "", options: [], benefits: [], whatToExpect: null, recommendedFor: [], aftercare: [], warnings: [] };
-  const expect: string[] = [];
-  let section: Section | "other" | "" = "";
+  const item: ParsedItem = { title: "", summary: "", options: [], sections: [], warnings: [] };
+  const opened: Open[] = [];
+  let current: Open | null = null;
   let titled = false;
-  let described = false;
-  let tables = 0;
+  let summarised = false;
   for (const block of blocks(markdown)) {
     if (block.kind === "heading") {
       if (block.depth === 1 && !titled) {
         item.title = block.text;
         titled = true;
-        section = "";
-      } else if (block.depth === 2) section = sectionOf(block.text, headings);
+        current = null;
+      } else if (block.depth === 2) {
+        current = { heading: block.text, paragraphs: [], bullets: [], tables: [] };
+        opened.push(current);
+      }
       continue;
     }
-    if (block.kind === "paragraph") {
-      if (titled && !described && section === "") {
-        item.description = block.text;
-        described = true;
-      } else if (section === "expect" && block.text !== "") expect.push(block.text);
-    } else if (block.kind === "list") {
-      if (section === "benefits") item.benefits.push(...block.items);
-      else if (section === "recommended") item.recommendedFor.push(...block.items);
-      else if (section === "aftercare") item.aftercare.push(...block.items);
-    } else if (block.kind === "table" && section === "details") {
-      tables++;
-      block.rows.slice(1).forEach((row, index) => {
-        const where = `price table ${tables} row ${index + 1}`;
-        const prices = row.map((cell) => (cell === "" ? null : parsePrice(cell, currency)));
-        const at = prices.findIndex((price) => price !== null);
-        if (at === -1) return item.warnings.push(`${where} has no price in ${currency}: ${row.join(" | ")}`);
-        const price = prices[at] as number;
-        if (!Number.isSafeInteger(price) || price < 0) return item.warnings.push(`${where} has a price that is not 0 or more: ${row[at]}`);
-        const label = row.filter((cell, cellIndex) => cellIndex !== at && cell !== "").join(" - ");
-        item.options.push({ label, minutes: minutesOf(label), price, priceText: row[at] });
-      });
+    if (current === null) {
+      if (block.kind === "paragraph" && titled && !summarised) {
+        item.summary = block.text;
+        summarised = true;
+      }
+      continue;
     }
+    if (block.kind === "paragraph" && block.text !== "") current.paragraphs.push(block.text);
+    else if (block.kind === "list") current.bullets.push(...block.items);
+    else if (block.kind === "table") current.tables.push(block.rows);
   }
-  item.whatToExpect = expect.length > 0 ? expect.join("\n\n") : null;
+  let tables = 0;
+  for (const { heading, paragraphs, bullets, tables: found } of opened) {
+    const text = paragraphs.length > 0 || bullets.length > 0;
+    if (found.length > 0) {
+      for (const rows of found) {
+        tables++;
+        rows.slice(1).forEach((row, index) => {
+          const where = `price table ${tables} row ${index + 1}`;
+          const prices = row.map((cell) => (cell === "" ? null : parsePrice(cell, currency)));
+          const at = prices.findIndex((price) => price !== null);
+          if (at === -1) return item.warnings.push(`${where} has no price in ${currency}: ${row.join(" | ")}`);
+          const price = prices[at] as number;
+          if (!Number.isSafeInteger(price) || price < 0) return item.warnings.push(`${where} has a price that is not 0 or more: ${row[at]}`);
+          const label = row.filter((cell, cellIndex) => cellIndex !== at && cell !== "").join(" - ");
+          item.options.push({ label, minutes: minutesOf(label), price, priceText: row[at] });
+        });
+      }
+      if (text) item.warnings.push(`the text beside the price table under ## ${heading} is in no section`);
+    } else if (heading === "") {
+      if (text) item.warnings.push("a ## heading without words: its text is in no section");
+    } else if (text) item.sections.push({ heading, paragraphs, bullets });
+  }
   if (!titled || item.title === "") item.warnings.push("no # title");
-  if (item.options.length === 0) item.warnings.push(tables === 0 ? "no price table under a details heading" : "no price in the price tables");
+  if (item.options.length === 0) item.warnings.push(tables === 0 ? "no price table" : "no price in the price tables");
   return item;
 }
