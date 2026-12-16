@@ -1,0 +1,19 @@
+{
+  "id": "com.clodhub.shop-catalogue",
+  "name": "Service-offer queries",
+  "kind": "component",
+  "status": "example",
+  "package": "pkg:clod/com.clodhub/shop-catalogue",
+  "version": "0.2.0",
+  "ports": [
+    {
+      "id": "shop-catalogue",
+      "name": "Shop catalogue",
+      "direction": "output",
+      "kind": "interface",
+      "type": "com.clodhub/shop-catalogue",
+      "version": "2.0.0"
+    }
+  ],
+  "settings": []
+}
